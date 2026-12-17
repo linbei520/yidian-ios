@@ -1,0 +1,33 @@
+name: build-ipa
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang --version | head -1
+          APP=build/Payload/Yidian.app
+          mkdir -p "$APP"
+          xcrun --sdk iphoneos clang -target arm64-apple-ios14.0 -fobjc-arc -isysroot "$SDK" \
+            -framework UIKit -framework WebKit -framework Foundation \
+            Yidian/main.m -o "$APP/Yidian"
+          cp Yidian/Info.plist "$APP/Info.plist"
+          cp Yidian/icons/*.png "$APP/"
+          file "$APP/Yidian"
+          cd build
+          zip -qr ../Yidian-unsigned.ipa Payload
+          ls -la ../Yidian-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yidian-unsigned-ipa
+          path: Yidian-unsigned.ipa
